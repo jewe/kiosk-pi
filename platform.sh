@@ -166,8 +166,8 @@ pi_power_text() {
     [ $((v & 0x10000)) -ne 0 ] && seen+=("under-voltage"); [ $((v & 0x40000)) -ne 0 ] && seen+=("throttling")
     [ $((v & 0x20000)) -ne 0 ] && seen+=("frequency cap"); [ $((v & 0x80000)) -ne 0 ] && seen+=("temperature limit")
     if [ ${#now[@]} -eq 0 ] && [ ${#seen[@]} -eq 0 ]; then echo ok; return; fi
-    local IFS=,
-    printf '%s%s' "${now[*]:+now: ${now[*]}}" "${seen[*]:+${now[*]:+; }since boot: ${seen[*]}}"
+    local n s; n="$(printf '%s, ' "${now[@]}")"; s="$(printf '%s, ' "${seen[@]}")"; n="${n%, }"; s="${s%, }"
+    printf '%s%s' "${n:+now: $n}" "${s:+${n:+; }since boot: $s}"
     [ $((v & 0x10001)) -ne 0 ] && printf ' - power supply too weak (Pi 3: 5.1 V 2.5 A, Pi 4: 5.1 V 3 A, Pi 5: 5.1 V 5 A)'
     echo
 }

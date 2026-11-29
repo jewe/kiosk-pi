@@ -46,7 +46,7 @@ t "blocks removed = original" "$(printf '# stock\ndtparam=audio=on\n[pi5]\ndtove
 t "origins security" 5 "$(platform_update_origins true | wc -l | tr -d ' ')"
 platform_update_origins false | grep -q 'codename=${distro_codename}-updates'; t "origins all has updates" 0 $?
 t "power ok" ok "$(pi_power_text 0x0)"
-t "power undervoltage" "now: UNDER-VOLTAGE,throttled; since boot: under-voltage,throttling - power supply too weak (Pi 3: 5.1 V 2.5 A, Pi 4: 5.1 V 3 A, Pi 5: 5.1 V 5 A)" "$(pi_power_text 0x50005)"
+t "power undervoltage" "now: UNDER-VOLTAGE, throttled; since boot: under-voltage, throttling - power supply too weak (Pi 3: 5.1 V 2.5 A, Pi 4: 5.1 V 3 A, Pi 5: 5.1 V 5 A)" "$(pi_power_text 0x50005)"
 
 # config rules
 printf 'chrome: {browser: chrome}\nplatform:\n  force_outputs: ["HDMI-A-1:1920x1080@60", "bad"]\n  power_alert: 1\n  foo: 1\n' > "$tmp/c.yaml"
