@@ -41,7 +41,7 @@ The core keeps everything that touches the hardware or the distribution behind `
 ## Models
 
 - **Pi 4 and Pi 5**: the targets. The Pi 5 has no H.264 hardware decoder (only HEVC), so H.264 video is decoded in software. Untested so far (see Status).
-- **Pi 3 (1 GB)**: works with limits. Fine for static, slideshow and video apps and light pages; heavy web apps run out of memory. Setup warns below 1.5 GB RAM.
+- **Pi 3 (1 GB)**: works with limits. Fine for static and slideshow apps and light pages; heavy web apps run out of memory, and video is limited (see Known limits). Setup warns below 1.5 GB RAM.
 
 The installed system is generic. A card prepared on one model boots in another, and model-specific settings belong in `platform:` in the config.
 
@@ -111,12 +111,38 @@ sudo tests/units.sh ../kiosk     # Linux: cmdline.txt groups, config.txt blocks,
 
 On the Mac: `docker run --privileged debian:trixie` with both repos copied in (see `.github/workflows/ci.yml` for the packages).
 
-## Status
-
-See the table "Verified on hardware" below.
-
 ## Verified on hardware
+
+Test device: Raspberry Pi 3B+ (1 GB, SD card, Wi-Fi, no monitor), Raspberry Pi OS Lite 64-bit 2026-10-06 (trixie,
+kernel 6.18), core 0.2.97 / kiosk-pi 0.1.2, 2026-11-29. Its power supply is too weak (throttled `0x50005`, CPU capped
+at 600 MHz), so performance numbers from it are not representative.
 
 | What | Pi 3B+ | Pi 4 | Pi 5 |
 |---|---|---|---|
-| (filled in by the hardware test) | | | |
+| cloud-init first boot (host name, admin + key, both repos cloned) | ok (re-run on a used card) | – | – |
+| first-boot partitioning (root + data partition) | loop-device test only | – | – |
+| `make-sd.sh` writing a card | not yet run on a card | – | – |
+| `setup.sh` (all modules, ~18 min) | ok | – | – |
+| `kioskctl doctor` | 20/20 ok | – | – |
+| web app, Chromium 156, full screen | ok | – | – |
+| `chrome://gpu`: canvas, compositing, raster, video decode, WebGL accelerated (VC4 V3D 2.1) | ok | – | – |
+| `platform.force_outputs` without a monitor (1920x1080) | ok | – | – |
+| persistence locked → reboot → rw (switched from inside the overlay) | ok | – | – |
+| `kioskctl update` (pulls both repos) | ok | – | – |
+| status / metrics / power alert (journal) | ok | – | – |
+| power alert via Telegram | not configured | – | – |
+| `bench info` | ok | – | – |
+
+## Known limits
+
+- **Pi 3 video:** mpv's default `--hwdec=auto-safe` decodes in software. `v4l2m2m-copy` uses the hardware decoder,
+  but the copy back is expensive. Under the test Pi's throttling both dropped frames at 720p30 and 1080p60 was out
+  of reach. Measure again with a proper power supply before relying on video on a Pi 3.
+- **Pi 3 `kioskctl status`:** "? packages upgradable", because the apt simulation takes ~30 s and the status
+  stops after 8 s.
+- **TearFree:** the Xorg of Raspberry Pi OS (21.1) ignores `Option "TearFree"` (log: "not used"), like the PCs'
+  modesetting.
+- **No data partition after the fact:** without LVM, `kioskctl storage init` cannot add a data volume on the Pi.
+  Use `make-sd.sh` (path A) when you need `data` mode.
+- **Re-running first boot on a used card:** Raspberry Pi OS's cloud-init renames the existing uid-1000 user to the
+  new admin, home directory included.
