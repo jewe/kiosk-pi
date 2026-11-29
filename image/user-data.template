@@ -1,0 +1,28 @@
+#cloud-config
+# Raspberry Pi OS Lite (trixie) first boot of a kiosk. Rendered by make-sd.sh; placeholders are replaced there.
+# cloud-init reads this from the boot partition (NoCloud, seedfrom /boot/firmware).
+hostname: __HOSTNAME__
+manage_etc_hosts: true
+timezone: __TIMEZONE__
+keyboard:
+  model: pc105
+  layout: "__KEYBOARD__"
+users:
+  - name: __USERNAME__
+    groups: users,adm,dialout,audio,netdev,video,plugdev,input,render,sudo
+    shell: /bin/bash
+    lock_passwd: false
+    passwd: "__PASSWORD_HASH__"
+    ssh_authorized_keys:
+      - "__SSH_KEY__"
+    sudo: ALL=(ALL) NOPASSWD:ALL
+enable_ssh: true
+ssh_pwauth: false
+# the root partition is sized by kiosk-firstboot.sh (root + data partition), not grown to the whole disk
+growpart:
+  mode: "off"
+resize_rootfs: false
+packages:
+  - git
+runcmd:
+  - [bash, /boot/firmware/kiosk-firstboot.sh]

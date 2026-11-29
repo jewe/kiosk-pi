@@ -1,0 +1,27 @@
+# Checks kiosk-pi against the current kiosk core (jewe/kiosk main): every core hook implemented here,
+# no platform-specific code in the core outside its platform layer, Pi unit tests, shellcheck.
+# Runs daily as well, so a core change that needs Pi work shows up as a red run without a kiosk-pi commit.
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * *"
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: kiosk-pi }
+      - uses: actions/checkout@v4
+        with: { repository: jewe/kiosk, path: kiosk }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q shellcheck yq jq cloud-guest-utils fdisk e2fsprogs
+      - name: core lint (platform-specific code stays in lib/platform-pc.sh)
+        run: kiosk/tools/lint-platform.sh kiosk
+      - name: hook coverage and REQUIRES
+        run: kiosk-pi/tests/hooks.sh kiosk
+      - name: unit tests (cmdline.txt, config.txt, first-boot partitioning)
+        run: sudo -E kiosk-pi/tests/units.sh "$PWD/kiosk"
+      - name: shellcheck
+        run: cd kiosk-pi && shellcheck -S error -x platform.sh bootstrap.sh core/*.sh services/*/*.sh image/*.sh tests/*.sh

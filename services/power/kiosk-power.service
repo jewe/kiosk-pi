@@ -1,0 +1,6 @@
+[Unit]
+Description=Kiosk: Raspberry Pi power supply and throttling check
+
+[Service]
+Type=oneshot
+ExecStart=@DIR@/check.sh

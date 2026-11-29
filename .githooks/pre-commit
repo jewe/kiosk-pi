@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Bumps the patch number in VERSION on every commit; checks hook coverage against ../kiosk when it is there.
+# Activate once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+if [ -f ../kiosk/lib/platform-pc.sh ]; then tests/hooks.sh ../kiosk >/dev/null || { tests/hooks.sh ../kiosk; exit 1; }; fi
+git diff --cached --quiet -- VERSION || exit 0
+[ -f .git/MERGE_HEAD ] && exit 0
+IFS=. read -r a b c < VERSION
+echo "$a.$b.$((c+1))" > VERSION
+git add VERSION
