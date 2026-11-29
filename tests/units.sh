@@ -63,7 +63,12 @@ if [ "$(id -u)" = 0 ] && command -v sfdisk >/dev/null && command -v growpart >/d
 #!/bin/sh
 /usr/bin/partx "$@"; rc=$?
 for d in "$@"; do case "$d" in /dev/loop*) n="${d#/dev/}"
-  for s in /sys/class/block/"$n"p*; do [ -e "$s/dev" ] && rm -f "/dev/${s##*/}" && mknod "/dev/${s##*/}" b $(tr ':' ' ' < "$s/dev"); done ;; esac; done
+  for s in /sys/class/block/"$n"p*; do
+    [ -e "$s/dev" ] || continue; node="/dev/${s##*/}"; want="$(cat "$s/dev")"
+    # only fix nodes that are missing or stale (wrong numbers): where udev runs, it owns them
+    have="$( [ -b "$node" ] && printf '%d:%d' 0x$(stat -c %t "$node") 0x$(stat -c %T "$node") )"
+    [ "$have" = "$want" ] || { rm -f "$node"; mknod "$node" b $(echo "$want" | tr ':' ' '); }
+  done ;; esac; done
 exit $rc
 SH
     chmod +x "$tmp/bin/partx"; export PATH="$tmp/bin:$PATH"
