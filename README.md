@@ -40,7 +40,7 @@ The core keeps everything that touches the hardware or the distribution behind `
 
 ## Models
 
-- **Pi 4 and Pi 5**: the targets. The Pi 5 has no H.264 hardware decoder (only HEVC), so H.264 video is decoded in software. Untested so far (see Status).
+- **Pi 4 and Pi 5**: the targets. Pi 4 verified (see below). The Pi 5 has no H.264 hardware decoder (only HEVC), so H.264 is decoded in software there too; the Pi 5 is untested so far.
 - **Pi 3 (1 GB)**: works with limits. Fine for static and slideshow apps and light pages; heavy web apps run out of memory, and video is limited (see Known limits). Setup warns below 1.5 GB RAM.
 
 The installed system is generic. A card prepared on one model boots in another, and model-specific settings belong in `platform:` in the config.
@@ -113,31 +113,41 @@ On the Mac: `docker run --privileged debian:trixie` with both repos copied in (s
 
 ## Verified on hardware
 
-Test device: Raspberry Pi 3B+ (1 GB, SD card, Wi-Fi, no monitor), Raspberry Pi OS Lite 64-bit 2026-10-06 (trixie,
-kernel 6.18), core 0.2.97 / kiosk-pi 0.1.2, 2026-11-29. Its power supply is too weak (throttled `0x50005`, CPU capped
-at 600 MHz), so performance numbers from it are not representative.
+Same card in both: Raspberry Pi OS Lite 64-bit 2026-10-06 (trixie, kernel 6.18), set up on the Pi 3B+ and then
+moved unchanged into a Pi 4, which also proves that one card boots in another model.
+- **Pi 3B+** (1 GB, Wi-Fi, no monitor), core 0.2.97 / kiosk-pi 0.1.2, 2026-11-29. Its power supply is too weak
+  (throttled `0x50005`, CPU capped at 600 MHz), so its performance numbers are not representative.
+- **Pi 4 Model B** (8 GB, Ethernet, 1080p monitor), core 0.2.101 / kiosk-pi 0.1.4, 2026-11-30. Power ok (`0x0`, 1.8 GHz).
 
 | What | Pi 3B+ | Pi 4 | Pi 5 |
 |---|---|---|---|
-| cloud-init first boot (host name, admin + key, both repos cloned) | ok (re-run on a used card) | – | – |
+| cloud-init first boot (host name, admin + key, both repos cloned) | ok (re-run on a used card) | (same card) | – |
 | first-boot partitioning (root + data partition) | loop-device test only | – | – |
 | `make-sd.sh` writing a card | not yet run on a card | – | – |
-| `setup.sh` (all modules, ~18 min) | ok | – | – |
-| `kioskctl doctor` | 20/20 ok | – | – |
-| web app, Chromium 156, full screen | ok | – | – |
-| `chrome://gpu`: canvas, compositing, raster, video decode, WebGL accelerated (VC4 V3D 2.1) | ok | – | – |
-| `platform.force_outputs` without a monitor (1920x1080) | ok | – | – |
+| `setup.sh` (all modules) | ok, ~18 min | (same card) | – |
+| card moved from another model boots unchanged | – | ok | – |
+| `kioskctl doctor` | 20/20 ok | 20/20 ok | – |
+| web app, Chromium 156, full screen | ok | ok | – |
+| `chrome://gpu`: canvas, compositing, raster, video decode, WebGL accelerated | ok (VC4 V3D 2.1) | ok (V3D 4.2) | – |
+| X picks the display card (vc4) out of two DRM devices (vc4 + v3d) | (one device) | ok | – |
+| `platform.force_outputs` without a monitor (1920x1080) | ok | with a monitor: its EDID mode wins | – |
 | persistence locked → reboot → rw (switched from inside the overlay) | ok | – | – |
 | `kioskctl update` (pulls both repos) | ok | – | – |
-| status / metrics / power alert (journal) | ok | – | – |
-| power alert via Telegram | not configured | – | – |
-| `bench info` | ok | – | – |
+| status / metrics / power alert (journal) | ok | ok (`power: ok`) | – |
+| power alert via Telegram | not configured | not configured | – |
+| `bench info` | ok | ok | – |
+| MotionMark 1.3 (1920x1080, production flags) | – | 10.4 | – |
+| mpv video, default `--hwdec=auto-safe` (software) | drops (throttled) | 720p30 and 1080p60 H.264: 0–1 dropped | – |
+
+MotionMark on the Pi 4 for comparison: kiosk-01 (Intel UHD 730) 1819, Skylake HD 530 678. Lever check on the Pi 4
+(one round each): without Skia Graphite/Vulkan 9.1, CPU raster (`--disable-gpu-rasterization`) 2.7. The default
+flags are the best of the three. A Pi 4 suits pages with modest animation, not heavy canvas/WebGL scenes.
 
 ## Known limits
 
-- **Pi 3 video:** mpv's default `--hwdec=auto-safe` decodes in software. `v4l2m2m-copy` uses the hardware decoder,
-  but the copy back is expensive. Under the test Pi's throttling both dropped frames at 720p30 and 1080p60 was out
-  of reach. Measure again with a proper power supply before relying on video on a Pi 3.
+- **Video:** keep mpv's default `--hwdec=auto-safe` (software decoding). On the Pi 4 it plays 720p30 and 1080p60
+  H.264 without drops, while `v4l2m2m-copy` (hardware decoder plus copy back) dropped 328 frames at 1080p60. On the
+  throttled Pi 3 both dropped frames even at 720p30; measure again there with a proper power supply.
 - **Pi 3 `kioskctl status`:** "? packages upgradable", because the apt simulation takes ~30 s and the status
   stops after 8 s.
 - **TearFree:** the Xorg of Raspberry Pi OS (21.1) ignores `Option "TearFree"` (log: "not used"), like the PCs'
